@@ -1,8 +1,6 @@
 # Sistemas Embarcados para Veículos Aéreos
 
-Este repositório contém o trabalho final da disciplina de Sistemas Embarcados para Veículos Aéreos da Escola de Engenharia de São Carlos (EESC-USP). O firmware de quadricóptero YMFC-AL (baseado em Arduino Uno com microcontrolador ATmega328P e sensor MPU-6050) foi utilizado como base para o desenvolvimento do projeto.
-
----
+Trabalho da disciplina de Sistemas Embarcados para Veículos Aéreos da EESC-USP. O ponto de partida foi o YMFC-AL, firmware de quadricóptero para Arduino Uno com sensor MPU-6050.
 
 ## Integrantes
 
@@ -13,106 +11,61 @@ Este repositório contém o trabalho final da disciplina de Sistemas Embarcados 
 | Gabriel Prager de Melo Vieira | 15453765 |
 | Antonio Augusto dos Santos Daneze | 14558993 |
 
----
-
 ## Contribuições
 
-| Área | Alterações e Melhorias |
-| --- | --- |
-| **Organização do projeto** | Cada sketch foi alocado em sua própria pasta, em conformidade com o padrão oficial da Arduino IDE e permitindo compilação direta via `arduino-cli`. |
-| **Segurança e Failsafe** | Implementação de detecção de perda de sinal de rádio (timeout de 100 ms) com nivelamento automático (*auto-level*) e rampa suave de descida e desarme, além de bloqueio de arme sem sinal. |
-| **Robustez do Barramento I²C** | Ativação do timeout na biblioteca `Wire`, checagem do retorno de `Wire.requestFrom()` e proteção contra laços bloqueantes infinitos, desarmando com segurança em caso de falha de sensor no ar. |
-| **Controle de Voo (PID)** | Termo derivativo calculado sobre a medição (*Derivative on Measurement*) para eliminar o *derivative kick*, *Anti-windup* com *clamping* condicional e trava de integração no solo (*ground idle clamping*). |
-| **Sistemas Embarcados de Baixo Nível** | Leitura atômica de 16 bits de variáveis compartilhadas com a interrupção `PCINT0_vect` contra *data tearing*, filtragem de pulsos válidos (900–2100 µs) e definição de constantes nomeadas com fundamentação física. |
-| **Diagnóstico de Calibração (EEPROM)** | Criação de um sketch independente para validar integridade, limites dos canais, mapeamento de eixos e endereço do sensor gravados na EEPROM, validado com 9 cenários no emulador AVR8js. |
-| **Estimativa de Atitude** | Comparação em bancada e simulação entre o Filtro Complementar original do YMFC-AL e um Filtro de Kalman Adaptativo com rejeição de acelerações espúrias. |
-
----
-
-## Estrutura do Repositório
-
-O projeto é composto por cinco sketches independentes para Arduino Uno:
-
-- [`YMFC-AL_setup/`](YMFC-AL_setup/YMFC-AL_setup.ino): Mede os pulsos do transmissor de rádio, calibra o giroscópio e grava os dados na EEPROM.
-- [`YMFC-AL_esc_calibrate/`](YMFC-AL_esc_calibrate/YMFC-AL_esc_calibrate.ino): Calibra os ESCs, verifica sentidos de rotação dos motores, mede vibrações e exibe atitude estimada.
-- [`YMFC-AL_Flight_controller/`](YMFC-AL_Flight_controller/YMFC-AL_Flight_controller.ino): Controlador de voo em tempo real (PID a 250 Hz, auto-level, failsafe e proteções de hardware).
-- [`YMFC-AL_eeprom_diagnostics/`](YMFC-AL_eeprom_diagnostics/YMFC-AL_eeprom_diagnostics.ino): Utilitário de diagnóstico que lê e audita a calibração da EEPROM via serial (57600 baud).
-- [`YMFC-AL_attitude_benchmark/`](YMFC-AL_attitude_benchmark/YMFC-AL_attitude_benchmark.ino): Estudo comparativo entre o Filtro Complementar e o Filtro de Kalman Adaptativo com dados sintéticos.
-
----
+- No controlador de voo, foram acrescentados o tratamento de perda de rádio e de falhas no I²C, além de ajustes no PID e na leitura dos canais do receptor.
+- Foi feito um sketch para conferir a calibração gravada na EEPROM. Na calibração dos ESCs, foi acrescentada uma checagem antes de calcular os ângulos pelo acelerômetro.
+- O filtro complementar do YMFC-AL foi comparado com um Kalman adaptativo para medir o erro e o tempo de atualização de cada um.
 
 ## Compilação
 
-Com cada sketch em sua respectiva pasta, os programas podem ser abertos e compilados diretamente na Arduino IDE ou pelo `arduino-cli`:
+Cada sketch fica em uma pasta com o mesmo nome do arquivo `.ino`. Na Arduino IDE, abra o sketch desejado e selecione **Arduino Uno**. Com o Arduino CLI, instale o pacote AVR se for a primeira compilação.
 
 ```sh
-arduino-cli compile --fqbn arduino:avr:uno YMFC-AL_Flight_controller
+arduino-cli core update-index
+arduino-cli core install arduino:avr
+```
+
+A partir da raiz do repositório, os sketches podem ser compilados separadamente.
+
+```sh
 arduino-cli compile --fqbn arduino:avr:uno YMFC-AL_setup
 arduino-cli compile --fqbn arduino:avr:uno YMFC-AL_esc_calibrate
+arduino-cli compile --fqbn arduino:avr:uno YMFC-AL_Flight_controller
 arduino-cli compile --fqbn arduino:avr:uno YMFC-AL_eeprom_diagnostics
 arduino-cli compile --fqbn arduino:avr:uno YMFC-AL_attitude_benchmark
 ```
 
----
+| Sketch | Função | Flash (bytes) | SRAM estática (bytes) |
+| --- | --- | ---: | ---: |
+| [`YMFC-AL_setup`](YMFC-AL_setup/YMFC-AL_setup.ino) | Mede a calibração e grava a EEPROM. | 19.890 | 515 |
+| [`YMFC-AL_esc_calibrate`](YMFC-AL_esc_calibrate/YMFC-AL_esc_calibrate.ino) | Calibra os ESCs e exibe dados dos sensores. | 13.190 | 1.114 |
+| [`YMFC-AL_Flight_controller`](YMFC-AL_Flight_controller/YMFC-AL_Flight_controller.ino) | Executa o controlador de voo. | 13.378 | 503 |
+| [`YMFC-AL_eeprom_diagnostics`](YMFC-AL_eeprom_diagnostics/YMFC-AL_eeprom_diagnostics.ino) | Confere a calibração gravada. | 2.874 | 188 |
+| [`YMFC-AL_attitude_benchmark`](YMFC-AL_attitude_benchmark/YMFC-AL_attitude_benchmark.ino) | Compara os filtros com dados simulados. | 9.016 | 240 |
 
-## Detalhamento das Melhorias no Controlador de Voo
+## Alterações no controlador
 
-### 1. Derivada sobre a Medição (*Derivative on Measurement*)
-No controlador base do YMFC-AL, a parcela derivativa do PID era calculada sobre a variação do erro angular ($erro = gyro - setpoint$). Como o receptor de rádio atualiza seu quadro a cada ~20 ms (5 ciclos de 4 ms), qualquer deslocamento rápido nos sticks gerava um degrau instantâneo no *setpoint*, provocando um pico de derivada (*derivative kick*) que saturava a saída do PID ($\pm 400$) e causava trancos violentos nos motores.
+- **Rádio.** A interrupção registra o instante do último pulso válido em qualquer canal. Após 100 ms sem receber um pulso válido, o código bloqueia o arme. Se o controlador já estiver armado, aplica comandos neutros aos eixos e reduz o acelerador em rampa até desarmar. O desarme é determinado pelo valor do acelerador no fim da rampa.
+- **Sensor.** Foi configurado um timeout de 3 ms no I²C. Na leitura do MPU-6050, o código verifica o retorno da comunicação e se recebeu os 14 bytes esperados. Se a leitura falhar enquanto o controlador está armado, o programa desarma e acende o LED D12.
+- **PID.** O termo derivativo usa a variação medida pelo giroscópio para evitar o pico causado por uma mudança brusca no comando. A integral fica congelada abaixo de 1.100 µs de acelerador ou quando a saída do passo anterior já está saturada na direção do erro.
+- **Leitura dos pulsos.** A cópia de cada valor de 16 bits é feita com as interrupções pausadas. Isso evita ler um byte antes e outro depois de uma atualização pelo receptor.
 
-A parcela derivativa de cada eixo foi refatorada para avaliar a variação da velocidade angular medida pelo giroscópio:
-$$D = K_d \cdot (gyro - gyro_{\text{anterior}})$$
-Além disso, no momento do arme dos motores (`start == 2`), a variável do estado anterior é inicializada com o valor atual lido pelo giroscópio (`gyro_*_input`), eliminando qualquer salto na partida.
+Na inicialização, o controlador verifica a assinatura `JMB` e exige que o sensor gravado na EEPROM seja um MPU-6050. Os fatores de conversão do giroscópio foram calculados a partir do período de 4 ms e da sensibilidade do sensor. Na calibração dos ESCs, os ângulos do acelerômetro só são recalculados quando a razão passada a `asin()` está dentro da faixa aceita pelo sketch.
 
-### 2. Anti-Windup com Clamping e Trava no Solo (*Ground Idle Clamping*)
-Dois problemas afetavam o termo integrativo da base:
-1. **Acúmulo de erro no chão:** Com os motores armados e o acelerador em marcha lenta ($throttle < 1100\,\mu\text{s}$), o drone permanece apoiado no solo sem capacidade de resposta física. Caso o solo seja ligeiramente inclinado ou haja vento, o integrador acumulava erro até o valor máximo ($\pm 400$), provocando tombamentos bruscos na decolagem. O termo integral agora fica congelado enquanto $throttle < 1100\,\mu\text{s}$.
-2. **Clamping na saturação:** Em manobras agressivas ou perturbações contínuas em que a saída total do PID já atinge a saturação ($\pm 400$), a integração é congelada condicionalmente se o erro persistir na mesma direção da saturação. Isso permite que o integrador se recupere imediatamente assim que o comando se inverte.
+## Diagnóstico da calibração
 
-### 3. Failsafe por Perda de Sinal de Rádio
-O código original não tratava a perda de comunicação: se o rádio fosse desligado ou saísse de alcance, os canais mantinham o último pulso indefinidamente.
+O `YMFC-AL_setup` grava 36 bytes na EEPROM. A assinatura `JMB` identifica o registro, mas pode estar correta mesmo com um valor errado. Por exemplo, se o mínimo de um canal for igual ao centro, a conversão do pulso pode dividir por zero.
 
-A interrupção de pinos `ISR(PCINT0_vect)` passou a registrar o timestamp da última borda de descida válida (`receiver_last_edge_us`), rejeitando pulsos espúrios fora da faixa válida (900 a 2100 µs). No `loop()`, se o tempo sem recepção ultrapassar `RECEIVER_TIMEOUT_US` (100 ms):
-- **Bloqueio de partida:** O drone não pode ser armado enquanto o sinal estiver ausente.
-- **Modo de emergência:** Se o drone estiver no ar (`start == 2`), o controle de *roll*, *pitch* e *yaw* é travado em 1500 µs (mantendo o drone nivelado via *auto-level*); o acelerador parte de no máximo 1500 µs e executa uma rampa de descida suave (1 µs a cada 16 ms) até atingir 1100 µs, quando os motores são desligados com segurança no solo.
+O diagnóstico lê a EEPROM e mostra o resultado de cada checagem. `reportReceiverRanges()` confere se `0 < mínimo < centro < máximo` e se os valores cabem em um inteiro de 16 bits com sinal. `reportMapping()` procura índices inválidos ou repetidos nos canais e eixos. `reportGyroscope()` confere se o tipo de sensor bate com o endereço I²C gravado.
 
-### 4. Proteção contra Travamentos I²C (MPU-6050)
-No código base, a leitura I²C ocorria dentro da janela em que os pinos de saída dos ESCs (PORTD, pinos 4 a 7) já haviam sido colocados em nível alto. A leitura continha laços bloqueantes sem timeout (`while(Wire.available() < 14);`). Se ocorresse ruído elétrico ou mau contato no sensor, o microcontrolador travava com as quatro saídas em nível alto, acionando aceleração máxima incontrolável.
+Carregue `YMFC-AL_eeprom_diagnostics` no Uno e abra o Monitor Serial a **57600 baud**. Aperte o botão de reset para ver o relatório desde o início.
 
-Foram introduzidas três camadas de proteção:
-- Ativação do timeout de barramento nativo do Arduino AVR: `Wire.setWireTimeout(3000, true);`.
-- Verificação do retorno de `Wire.requestFrom(gyro_address, 14)` e do `Wire.endTransmission()`.
-- Em caso de falha de comunicação com os motores ligados, o sistema desarma os motores imediatamente (`start = 0`), acende o LED de alerta e não permite novo arme.
+### Testes da EEPROM
 
-### 5. Atomicidade e Prevenção de Data Tearing
-O ATmega328P é um processador de arquitetura de 8 bits. Variáveis do tipo `int` (16 bits) ocupam 2 bytes na memória e necessitam de duas instruções separadas de máquina para serem lidas. Se uma interrupção ocorrer no meio da leitura entre o byte baixo e o byte alto, o valor lido pelo laço principal se corrompe.
-As variáveis de medição de pulso foram declaradas como `volatile`, e sua leitura na função `convert_receiver_channel()` é protegida de forma atômica por `noInterrupts()` e `interrupts()`.
+O Uno usa o ATmega328P, um chip da família AVR. O AVR8js 0.21.0 foi usado para emular esse chip no computador e rodar o arquivo `.hex` gerado na compilação.
 
-### 6. Validação Estrita da EEPROM na Inicialização
-A checagem da EEPROM no `setup()` foi atualizada para exigir a assinatura `'JMB'` e confirmar que o sensor configurado é estritamente o MPU-6050 (`eeprom_data[31] == 1`). Caso contrário, o programa sinaliza o erro pelo LED D12 e impede o funcionamento do quadricóptero.
-
-### 7. Constantes Semânticas
-Os números mágicos soltos no código foram substituídos por constantes computadas em tempo de compilação:
-```c
-#define LOOP_PERIOD_US          4000
-#define GYRO_LSB_PER_DPS        65.5
-#define GYRO_ANGLE_FACTOR       (LOOP_PERIOD_US / 1000000.0 / GYRO_LSB_PER_DPS)  // 0.0000610687
-#define GYRO_ANGLE_FACTOR_RAD   (GYRO_ANGLE_FACTOR * 3.14159265 / 180.0)         // 0.0000010658
-```
-
----
-
-## Diagnóstico da Calibração (EEPROM)
-
-O `YMFC-AL_setup` grava 36 bytes de calibração na EEPROM. Foi desenvolvido o sketch [`YMFC-AL_eeprom_diagnostics.ino`](YMFC-AL_eeprom_diagnostics/YMFC-AL_eeprom_diagnostics.ino), que lê esse registro e exibe um relatório detalhado no Monitor Serial (57600 baud):
-
-- **Assinatura JMB:** Checa a presença da assinatura nos bytes 33–35.
-- **Faixas do Receptor (`reportReceiverRanges`):** Confere se $0 < \text{mínimo} < \text{centro} < \text{máximo}$ e se o pulso máximo cabe em 16 bits.
-- **Mapeamento de Canais e Eixos (`reportMapping`):** Confere integridade e unicidade dos canais e eixos, avaliando o bit 7 de inversão de sentido.
-- **Compatibilidade do Giroscópio (`reportGyroscope`):** Checa se o endereço I²C é coerente com o sensor registrado.
-
-### Testes da EEPROM no Emulador AVR8js
-Utilizou-se o emulador AVR8js (v0.21.0) para executar os testes a partir do arquivo `.hex` gerado:
+Nos nove casos abaixo, a saída serial bateu com o esperado. O conteúdo da EEPROM ficou igual antes e depois de cada teste.
 
 | Dados gravados | Resultado na serial |
 | --- | --- |
@@ -126,39 +79,31 @@ Utilizou-se o emulador AVR8js (v0.21.0) para executar os testes a partir do arqu
 | Tipo de giroscópio desconhecido | Sensor inválido |
 | L3GD20H com endereço válido | Registro coerente, sensor diferente do MPU-6050 |
 
----
+## Comparação dos filtros de atitude
 
-## Estimativa de Atitude: Complementar vs. Kalman Adaptativo
+O filtro complementar do YMFC-AL foi usado como referência. Ele combina a estimativa do giroscópio com peso `0,9996` e o ângulo do acelerômetro com peso `0,0004`. Os dois filtros receberam as mesmas amostras simuladas, com guinada zero e um passo de 4 ms.
 
-O filtro complementar clássico do YMFC-AL atribui peso `0,9996` ao giroscópio integrado e `0,0004` ao acelerômetro. Como proposta avançada de estimativa, foi desenvolvido e comparado em [`YMFC-AL_attitude_benchmark`](YMFC-AL_attitude_benchmark/YMFC-AL_attitude_benchmark.ino) um Filtro de Kalman Adaptativo (`AdaptiveKalmanFilter`), que estima simultaneamente os ângulos de rolagem/arfagem e o viés do giroscópio, além de modular dinamicamente a matriz de covariância da medição conforme a norma do vetor de aceleração se afasta de 1 g.
+Mesmo com a placa parada, o giroscópio pode indicar que ela está girando. Esse erro se acumula quando a leitura é integrada. O Kalman estima o ângulo e o viés do giroscópio. Como uma aceleração linear também pode alterar o ângulo calculado pelo acelerômetro, o filtro reduz o peso dessa leitura à medida que a norma da aceleração se afasta de 1 g. Uma aceleração que mantenha a norma perto de 1 g ainda pode interferir no ângulo. [Código dos filtros](YMFC-AL_attitude_benchmark/AttitudeFilters.h)
 
-### Resultados Obtidos em Simulação
+Para repetir o ensaio no Uno, carregue `YMFC-AL_attitude_benchmark` e pressione o botão de reset com o Monitor Serial aberto a **57600 baud**.
 
-| Cenário | RMSE Complementar | RMSE Kalman | Pico Complementar | Pico Kalman |
-| :--- | ---: | ---: | ---: | ---: |
-| Placa parada (8 s), viés de 1,2°/s em roll e −0,7°/s em pitch | 3,430° | **0,008°** | 6,599° | **0,055°** |
-| Inclinação conhecida (até 25° em roll e −18° em pitch) | **0,005°** | 0,006° | **0,011°** | 0,049° |
-| Placa nivelada com pulso de aceleração linear de 1 s | 0,794° | **0,018°** | 1,539° | **0,102°** |
+### Resultados no emulador
+
+O arquivo `.hex` da comparação foi rodado duas vezes no AVR8js e deu o mesmo relatório. O RMSE é a raiz da média dos erros ao quadrado dos dois eixos. O pico é o maior erro absoluto em qualquer um deles.
+
+| Cenário | RMSE complementar | RMSE Kalman | Pico complementar | Pico Kalman |
+| --- | ---: | ---: | ---: | ---: |
+| Placa parada por 8 s, com viés de 1,2°/s em rolagem e −0,7°/s em arfagem | 3,430° | 0,008° | 6,599° | 0,055° |
+| Inclinação conhecida, até 25° em rolagem e −18° em arfagem | 0,005° | 0,006° | 0,011° | 0,049° |
+| Placa nivelada, com um pulso de aceleração linear de 1 s | 0,794° | 0,018° | 1,539° | 0,102° |
+
+O critério de recuperação foi manter o erro abaixo de 1° nos dois eixos por pelo menos 250 ms. O Kalman já estava nessa faixa no fim do pulso. O complementar ficou fora do critério nos 3 s seguintes.
 
 | Filtro | Tempo médio por atualização | Maior tempo medido |
-| :--- | ---: | ---: |
-| **Complementar** | **92,7 a 94,2 µs** | **108 µs** |
-| **Kalman adaptativo** | **552,9 a 558,6 µs** | **580 µs** |
+| --- | ---: | ---: |
+| Complementar | 92,7 a 94,2 µs | 108 µs |
+| Kalman adaptativo | 552,9 a 558,6 µs | 580 µs |
 
-### Decisão de Engenharia Embarcada: Por que manter o Filtro Complementar no Voo?
+O Kalman teve menos erro com viés e aceleração linear, mas gastou cerca de seis vezes mais tempo por atualização. Na inclinação conhecida, a diferença de RMSE foi de 0,001° a favor do complementar.
 
-> [!NOTE]
-> **Impacto no Firmware de Voo:** O sketch `YMFC-AL_attitude_benchmark` é um programa de ensaio e validação **totalmente independente**. Ele não é compilado junto com o controlador de voo, não ocupando nenhum byte de Flash ou SRAM do Arduino Uno durante o voo real.
-
-Embora o Filtro de Kalman Adaptativo tenha demonstrado precisão superior na compensação de viés e na rejeição de acelerações espúrias, a análise de **orçamento de tempo de processamento (*time budgeting*)** no microcontrolador ATmega328P (8 bits, 16 MHz, sem FPU por hardware) justificou a decisão de mantê-lo fora do laço crítico de voo:
-
-1. **Janela rígida de tempo:** O laço de controle do YMFC-AL é executado a **250 Hz**, impondo um período estrito de **4.000 µs**. A equação de integração angular (`ângulo += leitura * 0.0000611`) depende matematicamente da exatidão desse intervalo; qualquer atraso contamina a estimativa de inclinação.
-2. **Custo computacional:**
-   - **Filtro Complementar:** ~**93 µs** (~2,3% do laço de 4 ms).
-   - **Kalman Adaptativo:** ~**555 µs** (~13,9% do laço de 4 ms) — **quase 6 vezes mais lento**, devido às operações matriciais em ponto flutuante via software.
-3. **Margem de segurança contra *timing jitter*:**
-   Em cada ciclo de 4.000 µs, o processador precisa gerar pulsos de ESC (até 2.000 µs), ler 14 bytes via I²C a 400 kHz (~350 µs), computar os 3 eixos do PID, tratar failsafe e atender às interrupções de rádio (`PCINT0`).
-   - Com o **filtro complementar**, resta uma margem segura de folga de processamento (> 1.200 µs).
-   - Com o **Kalman**, essa margem diminuiria drasticamente, aumentando o risco de ultrapassar 4.000 µs em manobras rápidas e acionar o alarme de sobrecarga (LED D12).
-
-**Conclusão do Grupo:** Para um microcontrolador de 8 bits como o Arduino Uno, o **filtro complementar otimizado é a solução ideal** por sua extrema leveza e determinismo temporal. O benchmark desenvolvido pelo grupo cumpre o papel de prova de conceito analítica, documentando o trade-off de ganho de precisão vs. custo computacional para futuras plataformas de 32 bits com ponto flutuante nativo (e.g., ARM Cortex-M / STM32).
+Os tempos foram medidos com `micros()` no sketch de teste e cobrem só a atualização dos filtros no emulador. O controlador usa o filtro complementar no laço de 4 ms, que também inclui a leitura do sensor, o PID e a geração dos pulsos para os ESCs.
